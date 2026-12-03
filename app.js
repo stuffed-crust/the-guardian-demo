@@ -3,6 +3,8 @@
 (function () {
   var KEY = '9cd9594865bfd3cb25b49684f45fd8db';
   var S = window.SITE;
+  // Disclaimers show only when the site is served publicly; a local copy (localhost or file) shows none.
+  var PUBLIC = !/^(localhost|127\.0\.0\.1|)$/.test(location.hostname);
   var amp = window.amplitude || { track: function () {}, setUserId: function () {}, reset: function () {}, identify: function () {}, add: function () {}, init: function () {}, Identify: function () { this.set = function () { return this; }; } };
 
   // ---------- Amplitude ----------
@@ -33,21 +35,20 @@
 
   // ---------- Chrome: banner, masthead, nav, footer ----------
   var page = document.body.dataset.page;
-  var header = '<div class="demo-banner">Demo site for an Amplitude product demonstration · Not affiliated with Guardian News &amp; Media · All articles are fictional</div>' +
-    '<header class="mast"><div class="wrap mast-row"><a class="brand" href="./index.html">The Guardian <span class="brand-tag">Amplitude demo build</span></a>' +
-    '<div class="mast-actions"><form class="search" id="search-form"><input id="search-input" type="search" placeholder="Search" aria-label="Search"></form>' +
+  var header = '<header class="mast"><div class="wrap mast-row"><a class="brand" href="./index.html">The Guardian</a>' +
+    '<div class="mast-actions">' + (PUBLIC ? '<span class="demo-note" title="Amplitude product demo. Not affiliated with Guardian News &amp; Media. Articles are fictional.">Demo site</span>' : '') + '<form class="search" id="search-form"><input id="search-input" type="search" placeholder="Search" aria-label="Search"></form>' +
     '<a class="btn-support" href="./support.html" data-amp="support-top">Support us</a>' +
     '<button class="btn-signin" id="signin-btn" type="button">' + (me ? esc(me.name) : 'Sign in') + '</button></div></div>' +
     '<nav class="wrap nav">' + S.sections.map(function (s) { return '<a class="nav-' + s.toLowerCase() + '" href="./section.html?s=' + s + '">' + s + '</a>'; }).join('') +
     '<a class="nav-puzzles" href="./puzzles.html?from=nav">Puzzles</a></nav></header>';
   document.body.insertAdjacentHTML('afterbegin', header);
-  document.body.insertAdjacentHTML('beforeend', '<footer class="foot"><div class="wrap">Amplitude product demo — not affiliated with Guardian News &amp; Media. Content is fictional and generated for demonstration only.</div></footer>' +
-    '<div class="modal" id="login" hidden><div class="modal-card" role="dialog" aria-label="Sign in"><button class="modal-x" type="button" data-close>×</button>' +
+  document.body.insertAdjacentHTML('beforeend', '<footer class="foot"><div class="wrap">' + (PUBLIC ? 'Amplitude product demo \u2014 not affiliated with Guardian News &amp; Media. Articles are fictional; photos from Unsplash.' : 'News \u00b7 Sport \u00b7 Opinion \u00b7 Culture \u00b7 Lifestyle \u00b7 Puzzles') + '</div></footer>' +
+    '<div class="modal" id="login" hidden><div class="modal-card" role="dialog" aria-label="Sign in"><button class="modal-x" type="button" data-close>\u00d7</button>' +
     '<h2>Sign in to the demo</h2><label>Your name<input id="li-name" autocomplete="off"></label><label>Demo number<input id="li-num" type="number" min="1" value="1"></label>' +
     '<label class="tick"><input id="li-puz" type="checkbox"> I play the puzzles</label>' +
     '<label>Favourite puzzle<select id="li-fav"><option>None</option><option>Cryptic Crossword</option><option>Quick Crossword</option><option>Sudoku</option><option>Wordiply</option></select></label>' +
     '<label class="tick"><input id="li-sup" type="checkbox"> I already support the Guardian (demo)</label>' +
-    '<p class="li-id">User ID: <code id="li-id">—</code></p>' +
+    '<p class="li-id">User ID: <code id="li-id">\u2014</code></p>' +
     '<div class="modal-row"><button class="btn-primary" id="li-go" type="button">Sign in</button>' + (me ? '<button class="btn-ghost" id="li-out" type="button">Sign out</button>' : '') + '</div></div></div>');
 
   var modal = document.getElementById('login');
@@ -90,7 +91,7 @@
   // ---------- Cards ----------
   function card(a, cls, ctx) {
     return '<a class="card ' + (cls || '') + ' sec-' + a.section.toLowerCase() + '" href="./article.html?id=' + a.id + '" data-id="' + a.id + '" data-ctx="' + (ctx || '') + '">' +
-      (cls === 'lead' ? '<div class="lead-art" aria-hidden="true"></div>' : '') +
+      (a.img ? '<img class="card-img' + (cls === 'lead' ? ' lead-img' : '') + '" alt="" loading="lazy" src="https://images.unsplash.com/' + a.img + '?w=' + (cls === 'lead' ? 1000 : 480) + '&h=' + (cls === 'lead' ? 600 : 290) + '&fit=crop&auto=format">' : '') +
       '<span class="kicker">' + a.section + '</span><h3>' + esc(a.title) + '</h3><p>' + esc(a.stand) + '</p></a>';
   }
   function wireMostViewed(root) {
@@ -114,7 +115,7 @@
     var main = document.getElementById('main');
     var lead = S.articles[0];
     var html = '<div class="front-top">' + card(lead, 'lead') + '<div class="front-side">' + S.articles.slice(1, 4).map(function (a) { return card(a, 'small'); }).join('') + '</div>' + mostViewedRail() + '</div>' +
-      '<section class="puzzle-promo"><div><span class="kicker">Puzzles</span><h2>Today’s puzzles are ready</h2><p>Cryptic, quick, sudoku and Wordiply. Start one with your coffee.</p></div><a class="btn-primary" href="./puzzles.html?from=front_page" id="promo-play">Play today’s sudoku</a></section>';
+      '<section class="puzzle-promo"><div><span class="kicker">Puzzles</span><h2>Today\u2019s puzzles are ready</h2><p>Cryptic, quick, sudoku and Wordiply. Start one with your coffee.</p></div><a class="btn-primary" href="./puzzles.html?from=front_page" id="promo-play">Play today\u2019s sudoku</a></section>';
     S.sections.forEach(function (s) {
       var list = S.articles.filter(function (a) { return a.section === s; });
       html += '<section class="row"><h2 class="row-h sec-' + s.toLowerCase() + '"><a href="./section.html?s=' + s + '">' + s + '</a></h2><div class="row-cards">' + list.map(function (a) { return card(a, 'small'); }).join('') + '</div></section>';
@@ -128,7 +129,7 @@
     var s = qs('s'), q = qs('q');
     var list = q ? S.articles.filter(function (a) { return (a.title + ' ' + a.stand).toLowerCase().indexOf(q.toLowerCase()) >= 0; }) : S.articles.filter(function (a) { return a.section === s; });
     if (!q && s) track('Section Browsed', { section_name: s, headlines_shown: list.length });
-    document.getElementById('main').innerHTML = '<h1 class="sec-title">' + esc(q ? 'Results for “' + q + '”' : (s || 'All')) + '</h1>' +
+    document.getElementById('main').innerHTML = '<h1 class="sec-title">' + esc(q ? 'Results for \u201c' + q + '\u201d' : (s || 'All')) + '</h1>' +
       (list.length ? '<div class="row-cards">' + list.map(function (a) { return card(a, 'small'); }).join('') + '</div>' : '<p>No stories found.</p>');
   }
 
@@ -140,14 +141,14 @@
     var onward = others.filter(function (x) { return x.section === a.section; }).concat(others.filter(function (x) { return x.section !== a.section; })).slice(0, 3);
     var finished = sess('finished') || [];
     var am = document.getElementById('main');
-    am.innerHTML = '<article class="art sec-' + a.section.toLowerCase() + '"><span class="kicker">' + a.section + '</span><h1>' + esc(a.title) + '</h1><p class="stand">' + esc(a.stand) + '</p>' +
+    am.innerHTML = '<article class="art sec-' + a.section.toLowerCase() + '"><span class="kicker">' + a.section + '</span><h1>' + esc(a.title) + '</h1><p class="stand">' + esc(a.stand) + '</p>' + (a.img ? '<figure class="hero"><img alt="" src="https://images.unsplash.com/' + a.img + '?w=1200&h=700&fit=crop&auto=format"><figcaption>Photograph: Unsplash</figcaption></figure>' : '') +
       '<div class="art-meta"><span>' + a.words + ' words</span><button class="btn-ghost" id="save-btn" type="button">Save for later</button></div>' +
       '<div class="art-body">' + a.body.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') + '</div><div id="read-end" aria-hidden="true"></div>' +
-      '<section class="ask" id="support-ask" data-amp="support-ask"><button class="ask-x" id="ask-x" type="button" aria-label="Close">×</button>' +
-      '<h2>Before you move on…</h2><p>Independent journalism is funded by readers. If you value what you just read, consider supporting it.</p>' +
-      '<div class="chips">' + [3, 5, 10].map(function (v) { return '<button type="button" class="chip-amt" data-v="' + v + '">£' + v + '</button>'; }).join('') + '</div>' +
+      '<section class="ask" id="support-ask" data-amp="support-ask"><button class="ask-x" id="ask-x" type="button" aria-label="Close">\u00d7</button>' +
+      '<h2>Before you move on\u2026</h2><p>Independent journalism is funded by readers. If you value what you just read, consider supporting it.</p>' +
+      '<div class="chips">' + [3, 5, 10].map(function (v) { return '<button type="button" class="chip-amt" data-v="' + v + '">\u00a3' + v + '</button>'; }).join('') + '</div>' +
       '<div class="ask-row"><a class="btn-primary" id="ask-support" href="./support.html">Support</a><button class="btn-ghost" id="ask-later" type="button">Maybe later</button><a class="ask-exit" id="ask-exit" href="./index.html">Back to front page</a></div></section>' +
-      '<section class="puzzle-nudge" id="puzzle-nudge" hidden data-amp="puzzle-nudge"><span class="kicker">Puzzles</span><h2>Today’s Wordiply · 2 min</h2><p>A quick word game before your next read.</p><a class="btn-primary" href="./puzzles.html?from=article_footer">Play now</a></section>' +
+      '<section class="puzzle-nudge" id="puzzle-nudge" hidden data-amp="puzzle-nudge"><span class="kicker">Puzzles</span><h2>Today\u2019s Wordiply \u00b7 2 min</h2><p>A quick word game before your next read.</p><a class="btn-primary" href="./puzzles.html?from=article_footer">Play now</a></section>' +
       '<section class="more" id="more-stories" data-amp="more-stories"><h2>More stories</h2><div class="row-cards">' + onward.map(function (x) { return card(x, 'small', 'onward'); }).join('') + '</div></section>' +
       '<section class="comments"><button class="btn-ghost" id="comments-btn" type="button">Show comments (24)</button><div id="comments" hidden><p class="c"><b>reader_one</b> Really useful piece, thanks.</p><p class="c"><b>coastwatcher</b> Would love a follow-up on the villages.</p></div></section></article>' + mostViewedRail();
     track('Article Viewed', { article_id: a.id, section: a.section, word_count: a.words, reader_rating: 4.5 });
@@ -213,12 +214,12 @@
     var sol = [1, 2, 3, 4, 3, 4, 1, 2, 2, 1, 4, 3, 4, 3, 2, 1];
     var given = [1, 0, 0, 4, 0, 4, 1, 0, 2, 0, 0, 3, 0, 3, 2, 0];
     var pm = document.getElementById('main');
-    pm.innerHTML = '<h1 class="sec-title">Puzzles</h1><div class="pz-wrap"><section class="pz"><span class="kicker">Sudoku · mini</span><h2>Fill the grid so every row, column and box has 1 to 4</h2>' +
+    pm.innerHTML = '<h1 class="sec-title">Puzzles</h1><div class="pz-wrap"><section class="pz"><span class="kicker">Sudoku \u00b7 mini</span><h2>Fill the grid so every row, column and box has 1 to 4</h2>' +
       '<button class="btn-primary" id="pz-start" type="button">Start puzzle</button>' +
       '<div class="grid" id="grid" hidden>' + given.map(function (g, i) { return g ? '<div class="cell given">' + g + '</div>' : '<input class="cell" inputmode="numeric" maxlength="1" data-i="' + i + '" aria-label="cell ' + (i + 1) + '">'; }).join('') + '</div>' +
       '<p class="pz-msg" id="pz-msg"></p></section>' +
-      '<section class="pz-list"><h2>Today’s puzzles</h2><ul><li>Cryptic crossword</li><li>Quick crossword</li><li>Wordiply</li><li>Sudoku (above)</li></ul></section></div>' +
-      '<section class="more" id="pz-more" hidden><h2>While you’re here</h2><div class="row-cards">' + S.articles.slice(5, 8).map(function (x) { return card(x, 'small'); }).join('') + '</div></section>';
+      '<section class="pz-list"><h2>Today\u2019s puzzles</h2><ul><li>Cryptic crossword</li><li>Quick crossword</li><li>Wordiply</li><li>Sudoku (above)</li></ul></section></div>' +
+      '<section class="more" id="pz-more" hidden><h2>While you\u2019re here</h2><div class="row-cards">' + S.articles.slice(5, 8).map(function (x) { return card(x, 'small'); }).join('') + '</div></section>';
     document.getElementById('pz-start').onclick = function () {
       track('Puzzle Started', { puzzle_entry_point: from, puzzle_minutes: 5 });
       this.hidden = true;
@@ -238,13 +239,13 @@
   if (page === 'support') {
     var amt = sess('amount') || 5;
     document.getElementById('main').innerHTML = '<h1 class="sec-title">Support independent journalism (demo)</h1><p class="lede">This is a demo page. No payment is taken.</p>' +
-      '<div class="support-box"><p>Suggested amount: <b>£' + amt + '</b> a month</p><form id="offer"><label>Offer code<input id="offer-code" placeholder="e.g. WINTER10"></label><button class="btn-primary" type="submit">Apply</button></form><p id="offer-msg"></p></div>';
+      '<div class="support-box"><p>Suggested amount: <b>\u00a3' + amt + '</b> a month</p><form id="offer"><label>Offer code<input id="offer-code" placeholder="e.g. WINTER10"></label><button class="btn-primary" type="submit">Apply</button></form><p id="offer-msg"></p></div>';
     document.getElementById('offer').addEventListener('submit', function (e) {
       e.preventDefault();
       var code = document.getElementById('offer-code').value.trim().toUpperCase();
       var ok = code === 'WINTER10';
       track('Subscription Offer Code Entered', { offer_attempted: true, offer_applied: ok, offer_value: ok ? +(amt * 0.1).toFixed(2) : 0 });
-      document.getElementById('offer-msg').textContent = ok ? 'Code applied: 10% off.' : 'That code isn’t valid.';
+      document.getElementById('offer-msg').textContent = ok ? 'Code applied: 10% off.' : 'That code isn\u2019t valid.';
     });
   }
 })();

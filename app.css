@@ -95,3 +95,8 @@ main { padding: 24px 0 48px; }
   .brand { font-size: 30px; } .search input { width: 120px; }
   .art h1 { font-size: 32px; }
 }
+.card-img { display: block; width: calc(100% + 28px); height: 150px; margin: -12px -14px 6px; object-fit: cover; background: var(--line); }
+.lead-img { width: calc(100% + 36px); height: 340px; margin: -18px -18px 8px; }
+.hero { margin: 0 0 16px; } .hero img { display: block; width: 100%; aspect-ratio: 12 / 7; object-fit: cover; background: var(--line); }
+.hero figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; }
+.demo-note { font-size: 12px; color: #c3ccd6; border: 1px solid rgba(255,255,255,.35); padding: 3px 8px; border-radius: 4px; cursor: help; }
