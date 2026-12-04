@@ -88,6 +88,23 @@
 
   window.addEventListener('pagehide', function () { track('session_ended', { page: page }); });
 
+  // ---------- Engaged time ----------
+  // Counts seconds while the tab is visible and the reader has moved, scrolled or typed in the last 30s.
+  // Sent once when the reader leaves, as Engaged Time Recorded (content_type: article | puzzle | video | front).
+  function engagedTimer(content, props) {
+    var secs = 0, last = Date.now(), sent = false;
+    ['scroll', 'mousemove', 'keydown', 'touchstart', 'click'].forEach(function (ev) { window.addEventListener(ev, function () { last = Date.now(); }, { passive: true }); });
+    var t = setInterval(function () { if (document.visibilityState === 'visible' && Date.now() - last < 30000) secs++; }, 1000);
+    function send() {
+      if (sent || secs < 2) return; sent = true; clearInterval(t);
+      var p = { content_type: content, engaged_seconds: secs }; for (var k in props) p[k] = props[k];
+      track('Engaged Time Recorded', p);
+    }
+    window.addEventListener('pagehide', send);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') send(); });
+    return { add: function (n) { secs += n; } };
+  }
+
   // ---------- Cards ----------
   function card(a, cls, ctx) {
     return '<a class="card ' + (cls || '') + ' sec-' + a.section.toLowerCase() + '" href="./article.html?id=' + a.id + '" data-id="' + a.id + '" data-ctx="' + (ctx || '') + '">' +
@@ -110,11 +127,33 @@
   // ---------- Front page ----------
   if (page === 'front') {
     var visited = store('visited');
-    track('Front Page Viewed', { is_return_visit: !!visited });
+    // "Come back" can be later the same day: a new visit 30+ minutes after the last one, on the same date.
+    var lastVisit = store('last-visit'), now = Date.now();
+    var sameDay = !!(lastVisit && new Date(lastVisit).toDateString() === new Date(now).toDateString() && now - lastVisit > 30 * 60 * 1000);
+    var fpProps = { is_return_visit: !!visited };
+    if (sameDay) fpProps.visit_type = 'same_day_return';
+    track('Front Page Viewed', fpProps);
     store('visited', true);
+    if (!lastVisit || now - lastVisit > 30 * 60 * 1000) store('last-visit', now);
+    // Habit test: "Front-page puzzle strip" (flag front-page-puzzle-strip). Add ?variant=puzzle-strip to preview it.
+    var strip = qs('variant') === 'puzzle-strip' || store('pz-strip') === true;
+    if (qs('variant') === 'control') store('pz-strip', false); else if (qs('variant') === 'puzzle-strip') store('pz-strip', true);
     var main = document.getElementById('main');
     var lead = S.articles[0];
+    var stripHtml = '<section class="pz-strip" id="pz-strip" data-amp="front-page-puzzle-strip"><span class="kicker">Today\u2019s puzzles</span>' +
+      [['Quick crossword', '5 min'], ['Sudoku', 'Medium'], ['Wordiply', '2 min']].map(function (p) { return '<a class="pz-strip-row" href="./puzzles.html?from=front_page"><b>' + p[0] + '</b><em>' + p[1] + '</em><span>Play</span></a>'; }).join('') + '</section>';
+    var vid = { id: 'VID-201', title: 'Inside the flood barrier plan', section: 'News', secs: 94, img: S.articles[0].img };
+    var videoHtml = '<section class="hp-video" id="hp-video" data-amp="home-page-video"><div class="hp-player" id="hp-player">' +
+      (vid.img ? '<img alt="" src="https://images.unsplash.com/' + vid.img + '?w=900&h=500&fit=crop&auto=format">' : '') +
+      '<button class="hp-play" id="hp-play" type="button" aria-label="Play video">\u25b6</button><div class="hp-bar"><i id="hp-prog"></i></div>' +
+      '<div class="hp-next" id="hp-next" hidden><h3>Keep going</h3>' +
+      [['article', S.articles[1]], ['audio', { id: 'AUD', title: 'Today in Focus: the towns building their own defences', section: 'News' }], ['puzzle', { id: 'PZ', title: 'Today\u2019s quick crossword', section: 'Puzzles' }]].map(function (c) {
+        var href = c[0] === 'article' ? './article.html?id=' + c[1].id : (c[0] === 'puzzle' ? './puzzles.html?from=onward_choice' : '#');
+        return '<a class="hp-pick" href="' + href + '" data-kind="' + c[0] + '"><span class="kicker">' + (c[0] === 'article' ? 'Read' : c[0] === 'audio' ? 'Listen' : 'Play') + '</span>' + esc(c[1].title) + '</a>';
+      }).join('') + '</div></div>' +
+      '<div class="hp-cap"><span class="kicker">Video</span><h2>' + esc(vid.title) + '</h2><p>' + vid.secs + ' seconds \u00b7 ' + vid.section + '</p></div></section>';
     var html = '<div class="front-top">' + card(lead, 'lead') + '<div class="front-side">' + S.articles.slice(1, 4).map(function (a) { return card(a, 'small'); }).join('') + '</div>' + mostViewedRail() + '</div>' +
+      (strip ? stripHtml : '') + videoHtml +
       '<section class="puzzle-promo"><div><span class="kicker">Puzzles</span><h2>Today\u2019s puzzles are ready</h2><p>Cryptic, quick, sudoku and Wordiply. Start one with your coffee.</p></div><a class="btn-primary" href="./puzzles.html?from=front_page" id="promo-play">Play today\u2019s sudoku</a></section>';
     S.sections.forEach(function (s) {
       var list = S.articles.filter(function (a) { return a.section === s; });
@@ -122,6 +161,34 @@
     });
     main.innerHTML = html;
     wireMostViewed(main);
+    // Home page video: plays a short preview, then offers a clear onward choice (engaged time use case).
+    var playing = false, watched = 0;
+    document.getElementById('hp-play').onclick = function () {
+      if (playing) return; playing = true; this.hidden = true;
+      track('Video Played', { placement: 'home_page', video_id: vid.id, section: vid.section, video_title: vid.title, video_seconds: vid.secs });
+      var prog = document.getElementById('hp-prog'), start = Date.now();
+      var iv = setInterval(function () {
+        var f = Math.min(1, (Date.now() - start) / 6000); prog.style.width = (f * 100) + '%'; watched = Math.round(f * vid.secs);
+        if (f >= 1) {
+          clearInterval(iv);
+          track('Engaged Time Recorded', { content_type: 'video', section: vid.section, engaged_seconds: vid.secs });
+          document.getElementById('hp-next').hidden = false;
+          track('Onward Choice Shown', { placement: 'after_video', video_id: vid.id, choices_shown: 3 });
+        }
+      }, 100);
+    };
+    main.querySelectorAll('.hp-pick').forEach(function (el) {
+      el.addEventListener('click', function (e) {
+        e.preventDefault();
+        var kind = el.dataset.kind;
+        track('Onward Choice Clicked', { placement: 'after_video', video_id: vid.id, target_type: kind, section: vid.section });
+        if (kind === 'audio') { track('Audio Played', { placement: 'onward_choice', show: 'Today in Focus', audio_seconds: 0 }); el.querySelector('.kicker').textContent = 'Playing'; return; }
+        go(el.getAttribute('href'));
+      });
+    });
+    if (strip) main.querySelectorAll('.pz-strip-row').forEach(function (el) {
+      el.addEventListener('click', function (e) { e.preventDefault(); go(el.getAttribute('href'), function () { track('Puzzle Strip Clicked', { puzzle: el.querySelector('b').textContent, variant: 'puzzle-strip' }); }); });
+    });
   }
 
   // ---------- Section / search results ----------
@@ -152,6 +219,7 @@
       '<section class="more" id="more-stories" data-amp="more-stories"><h2>More stories</h2><div class="row-cards">' + onward.map(function (x) { return card(x, 'small', 'onward'); }).join('') + '</div></section>' +
       '<section class="comments"><button class="btn-ghost" id="comments-btn" type="button">Show comments (24)</button><div id="comments" hidden><p class="c"><b>reader_one</b> Really useful piece, thanks.</p><p class="c"><b>coastwatcher</b> Would love a follow-up on the villages.</p></div></section></article>' + mostViewedRail();
     track('Article Viewed', { article_id: a.id, section: a.section, word_count: a.words, reader_rating: 4.5 });
+    engagedTimer('article', { section: a.section, article_id: a.id });
 
     var done = false, amount = 0;
     var io = new IntersectionObserver(function (es) {
@@ -222,6 +290,7 @@
       '<section class="more" id="pz-more" hidden><h2>While you\u2019re here</h2><div class="row-cards">' + S.articles.slice(5, 8).map(function (x) { return card(x, 'small'); }).join('') + '</div></section>';
     document.getElementById('pz-start').onclick = function () {
       track('Puzzle Started', { puzzle_entry_point: from, puzzle_minutes: 5 });
+      engagedTimer('puzzle', { section: 'Puzzles' });
       this.hidden = true;
       document.getElementById('grid').hidden = false;
     };
