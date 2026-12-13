@@ -19,3 +19,20 @@
 .vp-about p { font-family: var(--serif); font-size: 18px; line-height: 1.6; } .vp-tags { font-family: var(--sans) !important; font-size: 14px !important; color: var(--muted); }
 .vp-related { margin-top: 120px; }
 @media (max-width: 800px) { .vp { grid-template-columns: 1fr; } .vp-side { min-height: 0; } }
+
+.vp { gap: 20px; margin-top: 0; }
+.vp-main { min-width: 0; }
+.vp-main > .kicker { font: bold 22px/1.1 var(--serif); }
+.vp h1 { font-size: 42px; font-weight: 400; }
+.vp .stand { margin-top: 8px; }
+.vp-side h2,.vp-about h2,.more h2 { border-top: 1px solid #999; padding-top: 6px; margin: 0 0 12px; }
+.vp-side:empty { min-height: 0; }
+.vp:has(.vp-side:empty) { grid-template-columns: minmax(0,940px); justify-content: center; gap: 0; }
+.vp-pick b { font: 19px/1.1 var(--serif); letter-spacing: -.03em; }
+.vp-pick:hover b { text-decoration: underline; }
+.vp-about { max-width: 620px; margin: 28px auto; }
+.vp-related { margin-top: 32px; }
+@media (max-width: 739px) {
+  .vp h1 { font-size: 32px; }
+  .vp-pick img,.vp-audio { width: 32%; height: auto; aspect-ratio: 5/3; }
+}
